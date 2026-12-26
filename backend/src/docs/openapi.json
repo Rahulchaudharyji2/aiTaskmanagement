@@ -1,0 +1,659 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "TaskFlow AI — Task Manager API",
+    "version": "1.0.0",
+    "description": "In-memory Full Stack Task Manager API with CRUD task endpoints, filtering, TF-IDF policy retrieval, and a grounded Gemini AI assistant featuring deletion confirmation and idempotency keys."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5000",
+      "description": "Local development server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Health",
+      "description": "Service health check"
+    },
+    {
+      "name": "Tasks",
+      "description": "In-memory task CRUD and filtering"
+    },
+    {
+      "name": "Assistant",
+      "description": "Grounded AI assistant backed by TF-IDF KB retrieval and task tools"
+    }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Check API health",
+        "responses": {
+          "200": {
+            "description": "Service is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status"],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks": {
+      "get": {
+        "tags": ["Tasks"],
+        "summary": "List tasks",
+        "description": "Returns all tasks from the in-memory store, optionally filtered by status, priority, and case-insensitive search query q (matches title, description, and createdBy).",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Filter tasks by status",
+            "schema": {
+              "$ref": "#/components/schemas/TaskStatus"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "description": "Filter tasks by priority",
+            "schema": {
+              "$ref": "#/components/schemas/TaskPriority"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Case-insensitive search across title, description, and createdBy",
+            "schema": {
+              "type": "string",
+              "example": "validation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of tasks matching the query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Task"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Tasks"],
+        "summary": "Create a task",
+        "description": "Creates a new task. title and description are required; status defaults to pending and priority defaults to medium.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTaskRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Task created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed JSON body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{id}": {
+      "get": {
+        "tags": ["Tasks"],
+        "summary": "Get a task by ID",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Unique task identifier",
+            "schema": {
+              "type": "string",
+              "example": "task-1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Task found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Tasks"],
+        "summary": "Update a task",
+        "description": "Updates one or more fields of an existing task. Supplied fields are validated against the task schema rules.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Unique task identifier",
+            "schema": {
+              "type": "string",
+              "example": "task-1"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTaskRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Task updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed JSON body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Tasks"],
+        "summary": "Delete a task",
+        "description": "Deletes a task from the in-memory store.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Unique task identifier",
+            "schema": {
+              "type": "string",
+              "example": "task-1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Task deleted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteTaskResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assistant/chat": {
+      "post": {
+        "tags": ["Assistant"],
+        "summary": "Chat with the grounded AI assistant",
+        "description": "Processes a natural-language message using TF-IDF knowledge base retrieval and Gemini tool calling (list_tasks, get_task, create_task, update_task, delete_task). Supports idempotency keys and two-step confirmation for delete_task.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantChatRequest"
+              },
+              "examples": {
+                "kbQuestion": {
+                  "summary": "Knowledge base policy question",
+                  "value": {
+                    "message": "What is the difference between medium and high priority?"
+                  }
+                },
+                "toolQuestion": {
+                  "summary": "Tool-backed task query",
+                  "value": {
+                    "message": "Show my high priority tasks"
+                  }
+                },
+                "idempotentCreate": {
+                  "summary": "Create task with idempotencyKey",
+                  "value": {
+                    "message": "Create a task to write unit tests for checkout validation",
+                    "idempotencyKey": "demo-idemp-checkout-001"
+                  }
+                },
+                "deleteConfirm": {
+                  "summary": "Confirm pending delete_task action",
+                  "value": {
+                    "confirm": true,
+                    "pendingActionId": "3c29da8b-3410-47e7-b0fc-7f843bc97c79"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Grounded assistant response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantChatResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (missing message without pendingActionId, or invalid field types)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server or upstream model error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "TaskStatus": {
+        "type": "string",
+        "enum": ["pending", "in_progress", "completed"],
+        "example": "pending"
+      },
+      "TaskPriority": {
+        "type": "string",
+        "enum": ["low", "medium", "high"],
+        "example": "medium"
+      },
+      "Task": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "status",
+          "priority",
+          "dueDate",
+          "createdAt",
+          "updatedAt",
+          "createdBy"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "task-1"
+          },
+          "title": {
+            "type": "string",
+            "example": "Design REST API contract for task management"
+          },
+          "description": {
+            "type": "string",
+            "example": "Define endpoint paths, request/response schemas, query filters, and HTTP status codes for the task manager service."
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/TaskPriority"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-12-28T17:00:00.000Z"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-20T09:00:00.000Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-22T14:30:00.000Z"
+          },
+          "createdBy": {
+            "type": "string",
+            "example": "alex.morgan"
+          }
+        }
+      },
+      "CreateTaskRequest": {
+        "type": "object",
+        "required": ["title", "description"],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Add smoke tests for task routes"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Cover CRUD endpoints, query filters, and validation errors."
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/TaskPriority"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2027-01-12T17:00:00.000Z"
+          },
+          "createdBy": {
+            "type": "string",
+            "example": "alex.morgan"
+          }
+        }
+      },
+      "UpdateTaskRequest": {
+        "type": "object",
+        "description": "All fields are optional; any provided field is validated.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Updated task title"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Updated task description"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/TaskPriority"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2027-01-15T17:00:00.000Z"
+          },
+          "createdBy": {
+            "type": "string",
+            "example": "alex.morgan"
+          }
+        }
+      },
+      "DeleteTaskResponse": {
+        "type": "object",
+        "required": ["message", "task"],
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Task deleted successfully"
+          },
+          "task": {
+            "$ref": "#/components/schemas/Task"
+          }
+        }
+      },
+      "AssistantChatRequest": {
+        "type": "object",
+        "description": "Provide message for standard chat requests, or confirm + pendingActionId to resolve a pending delete_task action.",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "User prompt. Required unless pendingActionId is provided.",
+            "example": "Show my high priority tasks"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "Explicit confirmation decision for a pending delete_task action (true executes deletion, false cancels)."
+          },
+          "pendingActionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Identifier returned when a previous turn set needsConfirmation: true.",
+            "example": null
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "Optional deduplication key. Repeated requests with the same key return the cached response without re-running tools.",
+            "example": "demo-idemp-checkout-001"
+          }
+        }
+      },
+      "EvidenceItem": {
+        "type": "object",
+        "required": ["docId", "title", "score", "snippet"],
+        "properties": {
+          "docId": {
+            "type": "string",
+            "example": "policy-01"
+          },
+          "title": {
+            "type": "string",
+            "example": "Priority Definitions (low/medium/high)"
+          },
+          "score": {
+            "type": "number",
+            "description": "TF-IDF cosine similarity score rounded to 2 decimal places",
+            "example": 0.41
+          },
+          "snippet": {
+            "type": "string",
+            "example": "Every task must be assigned a priority level: low, medium, or high."
+          }
+        }
+      },
+      "ToolCall": {
+        "type": "object",
+        "required": ["name", "args", "result"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": ["list_tasks", "get_task", "create_task", "update_task", "delete_task"],
+            "example": "list_tasks"
+          },
+          "args": {
+            "type": "object",
+            "additionalProperties": true,
+            "example": {
+              "priority": "high"
+            }
+          },
+          "result": {
+            "type": "object",
+            "additionalProperties": true,
+            "example": {
+              "tasks": []
+            }
+          }
+        }
+      },
+      "AssistantChatResponse": {
+        "type": "object",
+        "required": [
+          "answer",
+          "route",
+          "evidence",
+          "toolCalls",
+          "needsConfirmation",
+          "pendingActionId"
+        ],
+        "properties": {
+          "answer": {
+            "type": "string",
+            "example": "Here are your high priority tasks..."
+          },
+          "route": {
+            "type": "string",
+            "enum": ["kb", "tool", "both", "none"],
+            "example": "kb"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceItem"
+            }
+          },
+          "toolCalls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolCall"
+            }
+          },
+          "needsConfirmation": {
+            "type": "boolean",
+            "example": false
+          },
+          "pendingActionId": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          }
+        }
+      },
+      "ValidationError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "example": "Validation failed"
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": ["title is required and must be a non-empty string"]
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "example": "Task with id \"task-999\" not found"
+          }
+        }
+      }
+    }
+  }
+}

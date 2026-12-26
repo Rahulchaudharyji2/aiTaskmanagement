@@ -4,6 +4,10 @@ An in-memory Full Stack Task Manager pairing a React + Vite + Tailwind CSS + Axi
 
 > **No database required.** All tasks, idempotency records, and pending deletion confirmations live in memory in `backend/src/data/tasksStore.js`.
 
+## Demo Video
+
+Watch the walkthrough demo on YouTube: [https://youtu.be/s0Fx5ooK_AQ](https://youtu.be/s0Fx5ooK_AQ)
+
 ---
 
 ## Project Structure
@@ -13,6 +17,10 @@ An in-memory Full Stack Task Manager pairing a React + Vite + Tailwind CSS + Axi
 ├── backend/
 │   ├── .env.example
 │   ├── package.json
+│   ├── scripts/
+│   │   └── eval.js
+│   ├── tests/
+│   │   └── assistant.test.js
 │   └── src/
 │       ├── app.js
 │       ├── server.js
@@ -22,6 +30,8 @@ An in-memory Full Stack Task Manager pairing a React + Vite + Tailwind CSS + Axi
 │       ├── data/
 │       │   ├── knowledgeBase.js
 │       │   └── tasksStore.js
+│       ├── docs/
+│       │   └── openapi.json
 │       ├── middleware/
 │       │   ├── errorHandler.js
 │       │   └── validate.js
@@ -54,7 +64,9 @@ An in-memory Full Stack Task Manager pairing a React + Vite + Tailwind CSS + Axi
 │           ├── TaskForm.jsx
 │           └── TaskModal.jsx
 ├── docs/
-│   └── design-note.md
+│   ├── design-note.md
+│   ├── postman-collection.json
+│   └── sample-requests.md
 └── README.md
 ```
 
@@ -95,6 +107,33 @@ To create a production build:
 npm run build
 ```
 
+> **macOS note (port `5000`):** AirPlay Receiver (`ControlCenter`) often listens on port `5000` and returns `HTTP 403`. Either disable **System Settings → General → AirDrop & Handoff → AirPlay Receiver**, or set `PORT=5001` in `backend/.env` and `VITE_API_URL=http://localhost:5001` in `frontend/.env`.
+
+---
+
+## Testing & Evaluation
+
+Run unit tests (offline, Node's built-in `node --test` runner):
+
+```bash
+cd backend
+npm test
+```
+
+Run the live end-to-end assistant eval script against a running backend server:
+
+```bash
+cd backend
+npm run eval
+# Or point to another port/URL:
+API_URL=http://localhost:5001 npm run eval
+```
+
+Additional API docs and samples:
+- **Swagger UI:** `http://localhost:5000/api-docs` ([openapi.json](backend/src/docs/openapi.json))
+- **Postman Collection:** [docs/postman-collection.json](docs/postman-collection.json)
+- **Captured Live Requests/Responses:** [docs/sample-requests.md](docs/sample-requests.md)
+
 ---
 
 ## Environment Variables
@@ -118,6 +157,8 @@ npm run build
 ---
 
 ## API Overview
+
+Interactive Swagger UI documentation (OpenAPI 3.0) is served at **http://localhost:5000/api-docs** (spec: `backend/src/docs/openapi.json`).
 
 ### Tasks (`/api/tasks`)
 
