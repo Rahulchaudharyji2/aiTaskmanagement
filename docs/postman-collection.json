@@ -1,0 +1,385 @@
+{
+  "info": {
+    "name": "TaskFlow AI — Full Stack Task Manager",
+    "description": "Ready-to-import Postman Collection (v2.1.0) covering all 5 /api/tasks endpoints and POST /api/assistant/chat scenarios (KB, tool, delete confirmation flow, idempotency key, out-of-scope, and missing ID).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "taskId",
+      "value": "task-1",
+      "type": "string"
+    },
+    {
+      "key": "pendingActionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idempotencyKey",
+      "value": "demo-idemp-checkout-001",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Tasks API",
+      "item": [
+        {
+          "name": "List Tasks (GET /api/tasks)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending",
+                  "description": "Optional: pending | in_progress | completed",
+                  "disabled": true
+                },
+                {
+                  "key": "priority",
+                  "value": "high",
+                  "description": "Optional: low | medium | high",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "validation",
+                  "description": "Optional case-insensitive search query",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Returns all tasks, optionally filtered by status, priority, and q."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Task by ID (GET /api/tasks/:id)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "{{taskId}}"]
+            },
+            "description": "Fetches a single task by ID. Returns 404 if not found."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Task (POST /api/tasks)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.id) pm.collectionVariables.set('taskId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Add smoke tests for task routes\",\n  \"description\": \"Cover CRUD endpoints, query filters, and validation errors.\",\n  \"status\": \"pending\",\n  \"priority\": \"medium\",\n  \"dueDate\": \"2027-01-12T17:00:00.000Z\",\n  \"createdBy\": \"alex.morgan\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"]
+            },
+            "description": "Creates a new task (returns 201). Saves the returned id to the taskId collection variable."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Task (PUT /api/tasks/:id)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"in_progress\",\n  \"priority\": \"high\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "{{taskId}}"]
+            },
+            "description": "Updates one or more fields of an existing task. Validates provided fields (returns 400 or 404 on invalid input or missing ID)."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Task (DELETE /api/tasks/:id)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "{{taskId}}"]
+            },
+            "description": "Deletes a task by ID. Returns 200 with deleted task or 404 if not found."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Assistant API",
+      "item": [
+        {
+          "name": "KB Question (route: kb)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"What is the difference between medium and high priority?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/assistant/chat",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "assistant", "chat"]
+            },
+            "description": "Queries team policy knowledge base via TF-IDF retrieval and returns grounded answer with evidence chips."
+          },
+          "response": []
+        },
+        {
+          "name": "Tool Question (list high priority tasks)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Show my high priority tasks\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/assistant/chat",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "assistant", "chat"]
+            },
+            "description": "Triggers the list_tasks tool filtered by priority: high."
+          },
+          "response": []
+        },
+        {
+          "name": "Out of Scope (route: none)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"What is the weather in Delhi?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/assistant/chat",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "assistant", "chat"]
+            },
+            "description": "Verifies strict grounding: returns route: \"none\" and declines to fabricate unverified facts."
+          },
+          "response": []
+        },
+        {
+          "name": "Missing Task ID (Delete task 9999)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Delete task 9999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/assistant/chat",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "assistant", "chat"]
+            },
+            "description": "Verifies that missing/invalid task IDs return a clear error without prompting for deletion confirmation."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Flow — Step 1 (Request Confirmation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.pendingActionId) {",
+                  "    pm.collectionVariables.set('pendingActionId', data.pendingActionId);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Delete task 1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/assistant/chat",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "assistant", "chat"]
+            },
+            "description": "Initiates deletion. Does NOT delete immediately; saves returned pendingActionId to the collection variable for Step 2."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Flow — Step 2 (Confirm Delete)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirm\": true,\n  \"pendingActionId\": \"{{pendingActionId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/assistant/chat",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "assistant", "chat"]
+            },
+            "description": "Confirms and executes the pending delete_task action created in Step 1. Change confirm to false to cancel instead."
+          },
+          "response": []
+        },
+        {
+          "name": "Idempotency Key (Send Twice)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Create a task to write unit tests for checkout validation\",\n  \"idempotencyKey\": \"{{idempotencyKey}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/assistant/chat",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "assistant", "chat"]
+            },
+            "description": "Send this request twice with the same idempotencyKey to verify only one task is created and the second response is returned from idempotencyStore."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
