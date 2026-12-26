@@ -10,6 +10,25 @@ Watch the walkthrough demo on YouTube: [https://youtu.be/s0Fx5ooK_AQ](https://yo
 
 ---
 
+## Screenshots
+
+### Desktop Split View — Dashboard, KB Evidence & Tool Calls
+![Desktop Split View showing Task Dashboard and AI Assistant](docs/screenshots/desktop-split-view.jpg)
+
+### Delete Confirmation Flow & Out-of-Scope Grounding
+![Delete confirmation flow and unverified out-of-scope query](docs/screenshots/desktop-delete-and-grounding.jpg)
+
+### Create Task Modal
+![Create New Task modal with validation fields](docs/screenshots/create-task-modal.jpg)
+
+### Mobile Responsive Views
+
+| Dashboard | AI Assistant |
+| :---: | :---: |
+| ![Mobile Dashboard view](docs/screenshots/mobile-dashboard.png) | ![Mobile AI Assistant view](docs/screenshots/mobile-assistant.png) |
+
+---
+
 ## Project Structure
 
 ```text
@@ -66,7 +85,8 @@ Watch the walkthrough demo on YouTube: [https://youtu.be/s0Fx5ooK_AQ](https://yo
 ├── docs/
 │   ├── design-note.md
 │   ├── postman-collection.json
-│   └── sample-requests.md
+│   ├── sample-requests.md
+│   └── screenshots/
 └── README.md
 ```
 
